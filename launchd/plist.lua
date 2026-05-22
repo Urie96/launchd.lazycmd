@@ -51,9 +51,8 @@ function M.decode(output)
   local root = {}
   table.insert(stack, root)
 
-  for line in output:gmatch '[^\r\n]+' do
-    local orig_line = line
-    line = line:gsub('^%s+', ''):gsub('%s+$', '') -- 去除首尾空白
+  for raw_line in output:gmatch '[^\r\n]+' do
+    local line = raw_line:gsub('^%s+', ''):gsub('%s+$', '') -- 去除首尾空白
 
     -- 跳过空行
     if line == '' then
