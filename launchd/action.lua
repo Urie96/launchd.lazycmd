@@ -91,6 +91,17 @@ local function get_service_status(service_info, callback)
   end)
 end
 
+-- 控制类动作：非交互执行，system 域通过 deck.system.exec 的 sudo 字段升级为 sudo
+local CONTROL_ACTIONS = {
+  start = true,
+  stop = true,
+  bootout = true,
+  enable = true,
+  disable = true,
+  kill = true,
+  kill9 = true,
+}
+
 -- 辅助函数：执行服务操作
 local function do_service_action(action_name)
   local service_info = get_selected_service()
@@ -135,6 +146,24 @@ local function do_service_action(action_name)
       return
     end
 
+    -- system 域的服务需要 root：通过 sudo 字段升级（先探测免密，需要时弹输入框输入密码）
+    local needs_sudo = domain == 'system' or tostring(domain or ''):match '^system/'
+
+    if CONTROL_ACTIONS[action_name] then
+      deck.system.exec(cmd, { sudo = needs_sudo }, function(out)
+        if out.code == 0 then
+          deck.notify(action_name .. ' for ' .. label .. ' successful')
+        else
+          local detail = (out.stderr or ''):gsub('%s+$', '')
+          if detail == '' then detail = (out.stdout or ''):gsub('%s+$', '') end
+          deck.notify(action_name .. ' for ' .. label .. ' failed' .. (detail ~= '' and (': ' .. detail) or ''))
+        end
+        deck.cmd 'reload'
+      end)
+      return
+    end
+
+    -- 非控制类动作（如 print）：保持 interactive
     deck.interactive(cmd, { wait_confirm = function(exit_code) return exit_code ~= 0 end }, function(exit_code)
       if exit_code == 0 then
         deck.notify(action_name .. ' for ' .. label .. ' successful')
